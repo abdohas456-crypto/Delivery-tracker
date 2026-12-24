@@ -1,0 +1,81 @@
+name: Build Delivery Tracker APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Generate Project and Build APK
+        run: |
+          flutter create --org com.delivery --project-name delivery_tracker build_app
+          cd build_app
+
+          flutter pub add geolocator flutter_map latlong2 shared_preferences
+
+          if [ -f "../main.dart" ]; then
+            cp ../main.dart lib/main.dart
+          elif [ -f "../lib/main.dart" ]; then
+            cp ../lib/main.dart lib/main.dart
+          else
+            echo "Error: main.dart not found!"
+            exit 1
+          fi
+
+          sed -i 's/const RichAttributionWidget/RichAttributionWidget/g' lib/main.dart
+          sed -i 's/const ForegroundNotificationConfig/ForegroundNotificationConfig/g' lib/main.dart
+          sed -i 's/const LocationSettings/LocationSettings/g' lib/main.dart
+
+          if [ -f "../AndroidManifest.xml" ]; then
+            cp ../AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          elif [ -f "../android/app/src/main/AndroidManifest.xml" ]; then
+            cp ../android/app/src/main/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          else
+            echo "Error: AndroidManifest.xml not found!"
+            exit 1
+          fi
+
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle.kts
+          fi
+          if [ -f "android/app/build.gradle" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/g' android/app/build.gradle
+          fi
+
+          flutter build apk --release
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Delivery-Tracker-APK
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish Direct APK to Releases
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: Delivery Tracker APK
+          files: build_app/build/app/outputs/flutter-apk/app-release.apk
