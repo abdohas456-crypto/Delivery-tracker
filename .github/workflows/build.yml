@@ -16,11 +16,11 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@v2
@@ -43,18 +43,13 @@ jobs:
             exit 1
           fi
 
+          sed -i '1s/^\xEF\xBB\xBF//' lib/main.dart
+          sed -i '/^\x60\x60\x60/d' lib/main.dart
           sed -i 's/const RichAttributionWidget/RichAttributionWidget/g' lib/main.dart
           sed -i 's/const ForegroundNotificationConfig/ForegroundNotificationConfig/g' lib/main.dart
           sed -i 's/const LocationSettings/LocationSettings/g' lib/main.dart
 
-          if [ -f "../AndroidManifest.xml" ]; then
-            cp ../AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-          elif [ -f "../android/app/src/main/AndroidManifest.xml" ]; then
-            cp ../android/app/src/main/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-          else
-            echo "Error: AndroidManifest.xml not found!"
-            exit 1
-          fi
+          python3 -c 'import pathlib, xml.etree.ElementTree as ET; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); perms = "".join(f"    <uses-permission android:name=\"android.permission.{x}\"/>\n" for x in ["INTERNET","ACCESS_COARSE_LOCATION","ACCESS_FINE_LOCATION","ACCESS_BACKGROUND_LOCATION","FOREGROUND_SERVICE","FOREGROUND_SERVICE_LOCATION","WAKE_LOCK","POST_NOTIFICATIONS"]); t = p.read_text(encoding="utf-8").replace("<application", perms + "    <application", 1).replace("android:label=\"delivery_tracker\"", "android:label=\"عداد الدليفري\""); p.write_text(t, encoding="utf-8"); ET.parse(p)'
 
           if [ -f "android/app/build.gradle.kts" ]; then
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle.kts
